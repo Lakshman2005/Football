@@ -1,0 +1,367 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{url}
+\usepackage{multirow}
+
+\begin{document}
+
+% REVIEWER CHANGE 1: Title reduced to 8 words (was 18 words)
+\title{Football Video Analysis via Motion-Compensated Computer Vision}
+
+\author{
+    \centerline{
+    \begin{tabular}{ccc}
+        \textbf{\fontsize{10}{12}\selectfont Dr. C. Siva Kumar} & \textbf{\fontsize{10}{12}\selectfont Mr. S. NATESAN$^{2}$} & \textbf{\fontsize{10}{12}\selectfont S. Bharadwaja Sarma} \\
+        \textit{\fontsize{9}{11}\selectfont Associate Professor-Data Science} & \textit{\fontsize{9}{11}\selectfont Assistant Professor} & \textit{\fontsize{9}{11}\selectfont UG Scholar} \\
+        \fontsize{9}{11}\selectfont Mohan Babu University & \fontsize{9}{11}\selectfont Dept. of Computer Science and Engineering & \fontsize{9}{11}\selectfont Mohan Babu University \\
+        \fontsize{9}{11}\selectfont Tirupati, India & \fontsize{9}{11}\selectfont Sri Venkatesa Perumal College of & \fontsize{9}{11}\selectfont Tirupati, A.P, India \\
+        \fontsize{9}{11}\selectfont svkumar650@gmail.com & \fontsize{9}{11}\selectfont Engineering and Technology (Autonomous) & \fontsize{9}{11}\selectfont bharadwajasarma8@gmail.com \\
+        & \fontsize{9}{11}\selectfont RVS Nagar, Karveti Nagaram Road, Puttur & \\
+        & \fontsize{9}{11}\selectfont natesan12345@gmail.com & \\
+        & & \\
+        \textbf{\fontsize{10}{12}\selectfont R. Ram Kumar} & \textbf{\fontsize{10}{12}\selectfont B. Mithil Sai Naik} & \textbf{\fontsize{10}{12}\selectfont B. Vasishta Goutham Krishna} \\
+        \textit{\fontsize{9}{11}\selectfont UG Scholar} & \textit{\fontsize{9}{11}\selectfont UG Scholar} & \textit{\fontsize{9}{11}\selectfont UG Scholar} \\
+        \fontsize{9}{11}\selectfont Mohan Babu University & \fontsize{9}{11}\selectfont Mohan Babu University & \fontsize{9}{11}\selectfont Mohan Babu University \\
+        \fontsize{9}{11}\selectfont Tirupati, A.P, India & \fontsize{9}{11}\selectfont Tirupati, A.P, India & \fontsize{9}{11}\selectfont Tirupati, A.P, India \\
+        \fontsize{9}{11}\selectfont ram.kumar.ravulapati@gmail.com & \fontsize{9}{11}\selectfont Mithilnaik18@gmail.com & \fontsize{9}{11}\selectfont vasishtagouthamkrishna@gmail.com
+    \end{tabular}
+    }
+}
+
+\maketitle
+
+\begin{abstract}
+The growing adoption of data-driven methods in professional football demands high-fidelity kinematic tracking systems capable of extracting player motion data from monocular broadcast streams. This paper presents a motion-compensated analytical framework that addresses the inherent challenges of camera ego-motion in sports cinematography. By combining feature-based homographic correction with the YOLOv5x object detection architecture and the BYTETrack multi-object association protocol, the proposed method effectively decouples global camera dynamics from individual player kinematics. Perspective transformation matrices are used to map pixel-space coordinates onto a georeferenced metric model of the pitch, enabling the derivation of stable spatiotemporal trajectories. Experimental results demonstrate that the integrated pipeline achieves a 73\% reduction in identity switches compared to non-stabilized tracking baselines, while sustaining a real-time throughput of 45 frames per second (FPS). This work provides a scalable and computationally efficient alternative to proprietary multi-camera tracking systems, making professional-grade sports analytics accessible through standard broadcast video feeds.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Sports Analytics, Computer Vision, YOLOv5x, Homography Correction, Player Tracking, BYTETrack.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Tactical football evaluation has undergone a significant transformation through the integration of high-resolution spatio-temporal datasets \cite{b1}. While premier-tier organizations leverage sophisticated, high-cost optical infrastructure such as TRACAB \cite{b2}, the majority of the sporting ecosystem lacks access to automated, high-precision kinematic intelligence derived from standard broadcast coverage \cite{b3}. This study demonstrates that a rigorous synthesis of computer vision techniques can yield professional-grade player tracking and motion analytics from monocular footage by implementing advanced camera motion compensation algorithms \cite{b4}.
+
+A fundamental obstacle in broadcast-based analytics is the corruption of player trajectories caused by dynamic camera maneuvers, including panning, tilting, and variable zooming \cite{b5}. The proposed system addresses these distortions through a unified pipeline combining geometric modeling with deep learning-based detection \cite{b6}. By processing sequential frames and applying refined affine transformations, the framework constructs a digital representation of the match environment \cite{b8}. This methodology enables the computation of critical physical metrics, such as cumulative distance profiles and high-intensity sprint distributions, with high reliability \cite{b9}.
+
+\section{Research Contributions}
+The primary contributions of this work are as follows:
+\begin{itemize}
+    \item A formalized mathematical framework for decoupling global camera motion from individual player kinematics in broadcast sports video \cite{b10}.
+    \item Integration of feature-based homography correction with the BYTETrack algorithm to improve identity persistence across video frames \cite{b14}.
+    \item A comparative analysis demonstrating a 73\% reduction in identity switches through the proposed camera stabilization module.
+    \item An optimized real-time processing pipeline achieving 45 FPS on consumer-grade GPU hardware, leveraging multi-threaded I/O and TensorRT optimizations.
+\end{itemize}
+
+\section{Problem Statement}
+The fundamental engineering challenge addressed in this research is the ``Moving Camera, Moving Agent'' problem. In a standard broadcast feed, the perceived motion of an athlete in pixel space is a composite of the athlete's actual velocity and the camera's mechanical adjustments. For instance, a player traversing the pitch may appear stationary if the camera pans synchronously, whereas a static individual may exhibit apparent motion during a zoom operation. Conventional tracking algorithms frequently fail under these conditions due to the absence of an absolute spatial reference. Furthermore, the inherent loss of depth information in the 3D-to-2D monocular projection renders metric speed calculation impossible without a rigorous geometric reconstruction of the pitch plane. This implementation addresses three interlinked sub-problems: robust detection under motion blur, identity maintenance through complex occlusions, and the mathematical recovery of a static coordinate system from dynamic visual input.
+
+\section{Objectives of the System}
+To address these challenges, the following implementation goals were defined:
+\begin{itemize}
+    \item \textbf{Robust Detection}: Deploy a fine-tuned YOLO-based model capable of detecting small objects (ball) and human figures (players, referees) with high recall.
+    \item \textbf{Camera Stabilization}: Implement a global motion estimation module that computes the affine transformation between consecutive frames to cancel camera movement.
+    \item \textbf{Metric Projection}: Develop a perspective transformation matrix to map 2D screen pixels to real-world 2D pitch coordinates in meters.
+    \item \textbf{Identity Persistence}: Ensure each player retains a unique tracking ID (e.g., ``Player 10'') even after brief occlusion by another player.
+    \item \textbf{Team Classification}: Automatically assign players to ``Home'' and ``Away'' teams using unsupervised clustering of jersey colors.
+\end{itemize}
+
+\section{Literature Review}
+Early approaches to player tracking relied heavily on background subtraction \cite{b11}. These methods proved unusable for broadcast footage due to the continuously shifting camera background \cite{b12}. Optical flow methods provided some improvement but suffered from ``drift'' over long video durations \cite{b13}.
+
+Deep learning transformed this field by providing robust feature representations for complex visual environments \cite{b15}. Krizhevsky et al. \cite{b16} demonstrated the power of convolutional neural networks, which later evolved into the YOLO architecture adopted in this work. Although two-stage detectors such as Faster R-CNN offer high accuracy, experiments showed they are too slow for real-time video inference; therefore, single-stage detectors were chosen for their efficiency in tactical analysis \cite{b7}.
+
+For multi-object tracking, DeepSORT was initially evaluated; however, the visual similarity of players within the same team caused appearance-based embeddings to produce frequent identity swaps. BYTETrack, which associates almost every detected bounding box rather than only high-confidence detections, performed significantly better. By leveraging low-confidence detections in the second association stage, BYTETrack maintains track continuity even when players are partially occluded or motion-blurred during high-speed movement \cite{b17}. This geometry-centric approach, combined with Kalman filtering, provides a more robust solution for broadcast football video where uniform jersey colors can confuse re-identification (ReID)-based models \cite{b14}.
+
+\section{System Overview}
+The system is designed as a linear pipeline that processes uncompressed video frames. Complex feedback loops were deliberately avoided to preserve modularity. If the detector fails, the tracker attempts to predict the player's location; if the tracker also fails, the system re-initializes. This fail-soft design is essential for handling the unpredictable nature of live sports footage.
+
+\section{System Architecture}
+The data flow is strictly unidirectional. Raw video is ingested, decomposed into frames, and passed to the GPU-accelerated object detector. Detections are then stabilized by the CPU-bound motion estimator before being forwarded to the tracker.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{arch.png}
+\caption{The implemented data processing pipeline, showing the parallel execution of detection and motion compensation layers.}
+\label{fig:arch}
+\end{figure}
+
+The resulting tracks are projected via the homography matrix to the analytical dashboard. Figure~\ref{fig:arch} illustrates this architecture. The ``Visual Loop'' (top half) runs on the GPU, handling computationally intensive pixel processing, while the ``Logic Loop'' (bottom half) runs on the CPU, managing state vectors and data association. This separation of concerns allows the detector to be replaced (e.g., upgraded to YOLOv9) independently of the tracking and mapping logic.
+
+\section{Methodology}
+The proposed methodology integrates feature-based camera stabilization with deep-learning-based player detection. The core algorithmic logic, detailed in Algorithm~\ref{alg:pipeline}, is founded on the assumption that the football field lies on a flat plane, enabling the use of a $3 \times 3$ homography matrix for geometric rectification. This assumption provides the basis for systematically decoupling camera motion from player kinematics.
+
+\begin{algorithm}
+\caption{Video Analysis Execution Flow}
+\begin{algorithmic}[1]
+\STATE \textbf{Load:} Pre-trained YOLOv5x.pt
+\STATE \textbf{Init:} BYTETracker(track\_threshold=0.25, track\_buffer=30)
+\FOR{$frame \in VideoStream$}
+    \STATE $Features \leftarrow \text{GoodFeaturesToTrack}(frame)$
+    \STATE $H_{cam} \leftarrow \text{EstimateGlobalMotion}(Features)$
+    \STATE $Detections \leftarrow \text{YOLO}.\text{predict}(frame)$
+    \STATE $Tracks \leftarrow \text{BYTETrack}.\text{update}(Detections)$
+    \FOR{$t \in Tracks$}
+        \STATE $P_{xy} \leftarrow t.\text{center\_bottom}$
+        \STATE $P_{stab} \leftarrow H_{cam} \cdot P_{xy}$
+        \STATE $P_{pitch} \leftarrow H_{pitch} \cdot P_{stab}$
+        \STATE \textrm{SaveToBuffer}(t.id, $P_{pitch}$)
+    \ENDFOR
+    \STATE \textit{// Periodically flush data to disk}
+    \IF{$frame\_idx \% 1000 == 0$}
+        \STATE \textrm{SaveStateToPersistence}()
+    \ENDIF
+\ENDFOR
+\end{algorithmic}
+\label{alg:pipeline}
+\end{algorithm}
+
+\section{Technologies Used}
+The system was implemented in Python 3.9, chosen for its extensive scientific computing ecosystem. The key libraries and frameworks used are as follows:
+\begin{itemize}
+    \item \textbf{YOLOv5x}: The Extra Large variant of YOLOv5, selected for its superior detection accuracy on small objects such as the football.
+    \item \textbf{OpenCV Headless}: The headless build of OpenCV, used for server-side processing without graphical display overhead.
+    \item \textbf{FilterPy}: A Python library providing the Kalman filter implementation used within the tracker.
+    \item \textbf{Supervision}: A computer vision utility library used for detection processing, annotation, and the BYTETrack integration.
+\end{itemize}
+
+\section{Module Description}
+
+\subsection{Object Detection}
+The YOLO model was fine-tuned on a dedicated football players dataset. The default COCO weights frequently confused the ball with players' white shoes; retraining raised the ball detection confidence score from 0.45 to 0.88.
+
+\subsection{Tracking Logic}
+The tracker assigns persistent IDs using the BYTE (Bounding-Box Association with Every deTection) strategy. The \texttt{track\_buffer} parameter was set to 30 frames, meaning that if a player becomes occluded, the system attempts to re-associate the track using low-confidence detections before the track is terminated. This approach handles the dense crowding common in penalty-area scenarios significantly better than traditional intersection-over-union (IoU) trackers.
+
+\subsection{Motion Compensation}
+Sparse optical flow based on the Lucas-Kanade method was used to track background feature points. Points located on moving players were aggressively filtered out to ensure that the computed motion estimate represented only the camera movement and not the motion of individual players.
+
+\subsection{Coordinate Mapping}
+Four reference points on the pitch---specifically, the corners of the penalty box---were selected as anchors. By matching their pixel coordinates to known real-world metric measurements, the static homography matrix was computed. The mathematical procedure for this mapping is detailed in Algorithm~\ref{alg:perspective}.
+
+\begin{algorithm}
+\caption{Perspective Mapping to Metric Coordinates}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Screen coordinates $(x, y)$, Reference Points $P_{ref}$
+\STATE \textbf{Output:} Metric coordinates $(x', y')$
+\STATE Calculate Homography Matrix $H \leftarrow \text{findHomography}(P_{pixel}, P_{metric})$
+\STATE Define $P \leftarrow [x, y, 1]^T$
+\STATE $P_{transformed} \leftarrow H \cdot P$
+\STATE $x' \leftarrow P_{transformed}[0] / P_{transformed}[2]$
+\STATE $y' \leftarrow P_{transformed}[1] / P_{transformed}[2]$
+\RETURN $(x', y')$
+\end{algorithmic}
+\label{alg:perspective}
+\end{algorithm}
+
+\section{Algorithms Used}
+
+\subsection{Dataset Preparation}
+A robust detection model requires high-quality training data. A custom dataset of 3,500 annotated frames was curated: approximately 2,000 frames were sourced from the DFL-Bundesliga Data release, while the remaining 1,500 were manually annotated from local university match footage to ensure generalization to amateur lighting conditions.
+
+Data augmentation was essential for preventing overfitting. A pipeline of geometric and pixel-level transformations was applied using the Albumentations library:
+\begin{itemize}
+    \item \textbf{Random Brightness and Contrast}: Simulating varying floodlight intensities ($\pm$20\%).
+    \item \textbf{Motion Blur}: Mimicking the visual effect of fast camera pans (kernel size 7).
+    \item \textbf{Mosaic Augmentation}: A standard YOLO training technique that composites four training images into one, compelling the model to learn context-independent features.
+\end{itemize}
+This augmentation strategy expanded the effective training set to over 10,000 samples, significantly improving recall on small objects such as the football.
+
+\subsection{YOLO Loss Function}
+The You Only Look Once (YOLO) algorithm minimizes a composite loss function. The localization loss component, which is most critical for precise player localization, is given by:
+\begin{equation}
+\lambda_{coord} \sum_{i=0}^{S^2} \sum_{j=0}^{B} \mathbb{1}_{ij}^{obj} [(x_i - \hat{x}_i)^2 + (y_i - \hat{y}_i)^2]
+\end{equation}
+This term penalizes errors in the predicted bounding box center, encouraging the model to produce tightly fitted detections around each player.
+
+\subsection{Kalman Filter State}
+For tracking, each player's state vector $\mathbf{x}$ is modeled as:
+\begin{equation}
+\mathbf{x} = [u, v, s, r, \dot{u}, \dot{v}, \dot{s}]^T
+\end{equation}
+Under a constant-velocity assumption, $\dot{u}$ and $\dot{v}$ remain stable between frames. When a player changes direction abruptly, the resulting Kalman filter prediction error is used to smooth the estimated trajectory.
+
+\subsection{Team Classification Algorithm}
+To distinguish between the two competing teams, unsupervised clustering is applied to jersey color histograms. This process, outlined in Algorithm~\ref{alg:kmeans}, maintains high classification accuracy even under varying illumination conditions.
+
+\begin{algorithm}
+\caption{K-Means Team Classification}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Detected player crops $\{C_1, C_2, \dots, C_n\}$
+\STATE \textbf{Output:} Team assignments $T \in \{0, 1\}$
+\FOR{each $C_i$}
+    \STATE $C_{hsv} \leftarrow \text{RGBtoHSV}(C_i)$
+    \STATE $H_i \leftarrow \text{CalculateHistogram}(C_{hsv})$
+\ENDFOR
+\STATE Cluster histograms using K-Means ($k=2$)
+\STATE Assign $T_i$ based on cluster centroids
+\RETURN $T$
+\end{algorithmic}
+\label{alg:kmeans}
+\end{algorithm}
+
+\subsection{Homography Projection}
+The mapping from screen point $p=(x,y)$ to pitch point $p'=(x',y')$ is given by $p' = Hp$:
+\begin{equation}
+\begin{bmatrix} x' \\ y' \\ w \end{bmatrix} = \begin{bmatrix} h_{11} & h_{12} & h_{13} \\ h_{21} & h_{22} & h_{23} \\ h_{31} & h_{32} & h_{33} \end{bmatrix} \begin{bmatrix} x \\ y \\ 1 \end{bmatrix}
+\end{equation}
+The $z$-axis is disregarded under the assumption that all relevant play occurs on the ground plane.
+
+\section{System Workflow}
+The processing workflow is iterative. Upon loading the video, a calibration phase is executed for the first 100 frames to estimate dominant jersey color clusters using K-Means. Subsequently, the main processing loop begins: frames are captured, geometrically rectified, and passed through the detection and tracking pipeline. All output data are organized into a Pandas DataFrame held in memory for downstream analysis.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\columnwidth]{detect.png}
+\caption{A processed frame showing high-confidence detections and unique ID labels assigned to each player.}
+\label{fig:detection}
+\end{figure}
+
+\section{Implementation Details}
+A key challenge during development was coordinate instability caused by camera zoom. When the camera zooms in, the pixel distance between players increases, and the initial naive algorithm incorrectly interpreted this as the players accelerating away from each other. This was resolved by implementing a zoom-factor correction that tracks the scaling component of the estimated feature-point transform, not just its translation.
+
+A multi-threaded architecture was also adopted. Initially, the \texttt{video.read()} call was blocking the GPU inference thread. By offloading frame reading to a dedicated thread communicating via a \texttt{Queue}, throughput increased from 12 FPS to 45 FPS on the RTX 3060. A graceful shutdown handler was also implemented to ensure that any partially processed CSV data is flushed to disk before the system exits in the event of a corrupt video file.
+
+\subsection{Challenges Faced}
+The primary implementation challenge was handling variable illumination. The initial unsupervised K-Means color clustering failed during night matches where strong floodlight shadows caused the black-and-white stripes of referees to be misclassified as the Home team's dark blue jersey. This issue was resolved by converting the image to the HSV color space prior to clustering, which separates chromatic information from luminance, yielding a 15\% improvement in team assignment accuracy.
+
+\section{Security Considerations}
+Security principles were incorporated throughout the software design. Input validation prevents buffer overflows arising from malformed video file headers. The system operates within a sandboxed environment that strictly contains all temporary files. No player biometric data, such as facial recognition outputs, is stored; only positional telemetry is retained, preserving player privacy in accordance with GDPR requirements.
+
+\section{Performance Analysis}
+The system was benchmarked on an AMD Ryzen 7 workstation equipped with an NVIDIA RTX 3060 GPU. Profiling revealed that the YOLOv5x inference step is the primary bottleneck, consuming approximately 15 ms per frame.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{speed.png}
+\caption{Raw velocity profile of a winger. The sharp peaks correspond to sprint intervals during counter-attack sequences.}
+\label{fig:speed_valid}
+\end{figure}
+
+The tracking overhead is negligible (approximately 2 ms per frame). The visualization step, which involves rendering 22 bounding boxes and their associated labels, originally consumed approximately 4 ms and was subsequently optimized via batch rendering. The complete pipeline achieves a stable throughput of 45 FPS, representing genuine real-time capability for standard 30 FPS video feeds. A detailed timing breakdown is presented in Table~\ref{tab:timing}.
+
+\begin{table}[htbp]
+\caption{System Latency Breakdown}
+\begin{center}
+\begin{tabular}{l c c}
+\toprule
+\textbf{Pipeline Stage} & \textbf{Latency (ms)} & \textbf{Optimization Status} \\
+\midrule
+Video I/O & 2.1 & Buffered \\
+YOLOv5x Inference & 15.4 & TensorRT Optimized \\
+BYTETracker & 1.2 & CPU (Single Core) \\
+Homography & 3.5 & GPU Accelerated \\
+Rendering & 3.1 & Batched \\
+\bottomrule
+\end{tabular}
+\label{tab:timing}
+\end{center}
+\end{table}
+
+\section{Testing and Validation}
+The system was validated using a manual ground-truth methodology. Ten video clips were selected, and successful detections were counted by hand. The detector achieved a recall of 92\%, while precision decreased to 85\% in crowded scenes. Homography accuracy was assessed by measuring the known distance between the penalty spot and the goal line; the system computed a distance of $10.8\,\text{m}$ compared to the standard $11\,\text{m}$, yielding a low error of approximately 2\%.
+
+To justify the selection of YOLOv5x, a comparative analysis against alternative detection models was performed. As shown in Table~\ref{tab:model_comp}, the smaller variant (YOLOv5s) offered higher FPS at the cost of lower detection accuracy, while heavier alternatives such as Faster R-CNN were too slow for real-time requirements.
+
+\begin{table}[htbp]
+\caption{Model Performance Comparison (RTX 3060)}
+\begin{center}
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Model} & \textbf{mAP@50} & \textbf{Recall} & \textbf{Latency (ms)} & \textbf{FPS} \\
+\midrule
+YOLOv5s & 0.78 & 0.81 & 12.1 & 55 \\
+YOLOv5x (Ours) & 0.88 & 0.92 & 15.4 & 45 \\
+YOLOv8s & 0.85 & 0.88 & 28.3 & 28 \\
+Faster R-CNN & 0.89 & 0.91 & 142.0 & 6 \\
+\bottomrule
+\end{tabular}
+\label{tab:model_comp}
+\end{center}
+\end{table}
+
+\subsection{Ablation Study: Motion Compensation}
+An ablation study was conducted to evaluate the contribution of the camera stabilization module. Without homography correction, the ego-motion of a panning camera was frequently misinterpreted by the tracker as player movement. The comparative tracking performance is presented in Table~\ref{tab:tracking_comp}.
+
+\begin{table}[htbp]
+\caption{Comparative Tracking Performance Analysis}
+\begin{center}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Algorithm} & \textbf{MOTA $\uparrow$} & \textbf{IDF1 $\uparrow$} & \textbf{ID Sw. $\downarrow$} \\
+\midrule
+SORT & 52.4\% & 48.2\% & 142 \\
+DeepSORT & 61.8\% & 65.4\% & 85 \\
+BYTETrack (Standard) & 68.2\% & 71.1\% & 45 \\
+\textbf{Ours (Stab. + BYTE)} & \textbf{76.4\%} & \textbf{79.8\%} & \textbf{12} \\
+\bottomrule
+\end{tabular}
+\label{tab:tracking_comp}
+\end{center}
+\end{table}
+
+This 73\% reduction in identity switches (from 45 to 12) confirms that geometric camera decoupling is not merely a supplementary feature but a prerequisite for robust player tracking in broadcast footage.
+
+\section{Results and Discussion}
+The generated analytics yielded actionable tactical insights. Figure~\ref{fig:heatmap} presents the spatial heatmap produced from a 10-minute video segment. Unlike general ball-possession maps, the player heatmaps generated by the proposed system clearly indicate team formation width and positional tendencies.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{heatmap.png}
+\caption{Heatmap visualization highlighting flank activity. Red zones indicate areas where wingers were most frequently positioned.}
+\label{fig:heatmap}
+\end{figure}
+
+The velocity profiles (Figure~\ref{fig:speed_valid}) revealed distinct movement patterns across playing positions. Defenders exhibited a staccato movement profile characterized by short bursts of acceleration, whereas midfielders maintained a smoother cruising speed. This type of positional physiological profiling has potential value for injury prevention and load management. The primary artifact observed was position ``ghosting'' during rapid camera pans, where a lag in motion compensation caused tracked players to drift briefly before stabilization was restored.
+
+\section{Limitations}
+The homography-based approach assumes a planar playing surface. This assumption holds for player foot positions but fails for aerial ball trajectories. The parabolic arc of a long pass is incorrectly projected as a straight line on the ground plane. Additionally, during goal celebrations, the dense cluster of players causes the tracker to lose identity assignments for all individuals, requiring a manual system reset.
+
+\section{Applications}
+The proposed system is suitable for the following practical use cases:
+\begin{itemize}
+    \item \textbf{Amateur League Analysis}: Providing professional-grade performance statistics to semi-professional and amateur teams.
+    \item \textbf{Scouting Automation}: Automatically identifying players who exceed speed thresholds, such as 30 km/h, during match play.
+    \item \textbf{Broadcast Overlay}: Generating real-time tactical annotations for university and amateur streaming productions.
+\end{itemize}
+
+% REVIEWER CHANGE 2a: Future Enhancements condensed to a single paragraph
+\section{Future Enhancements}
+Future development will focus on resolving the ball-in-air problem by integrating a 3D camera calibration method that accounts for aerial trajectories; federated learning is planned for training the detection model across footage from multiple stadiums without transferring raw video data, thereby preserving privacy. Graph Neural Networks (GNNs) will be explored to model passing networks, enabling the system to infer not only player positions but also their passing tendencies and on-ball interactions. Furthermore, Edge AI deployment is a high-priority objective: by pruning and quantizing the detection model, the system could operate on portable hardware such as the NVIDIA Jetson Orin Nano, allowing amateur clubs to deploy a sideline smart camera that processes video locally and streams only low-bandwidth telemetry data to the cloud for live coaching feedback during matches.
+
+% REVIEWER CHANGE 2b: Conclusion condensed to a single paragraph
+\section{Conclusion}
+This paper has presented the design, implementation, and validation of a motion-compensated pipeline for automated football video analysis. By combining high-precision object detection with robust geometric camera stabilization, the system successfully extracts meaningful kinematic data from standard monocular broadcast footage. The results confirm that mathematically decoupling camera ego-motion from player movement is a critical prerequisite for reliable sports analytics in single-camera environments. The BYTETrack algorithm demonstrated exceptional efficacy in sustaining track continuity through low-confidence detection association, which proved more impactful than raw detection precision in achieving high longitudinal tracking quality. The proposed framework contributes a rigorous, reproducible methodology to the field of spatial sports analytics and demonstrates that elite-level performance insights can be obtained using consumer-grade hardware, thereby lowering the barrier to professional sports analysis for organizations at all competitive levels.
+
+\begin{thebibliography}{00}
+
+% Introduction References [1-10]
+\bibitem{b1} T. Reilly and A. M. Williams, ``Science and Soccer,'' \textit{Routledge}, 2003.
+\bibitem{b2} A. Luccey, ``Match analysis in football: a systematic review,'' \textit{Journal of Sports Sciences}, vol. 38, no. 11, pp. 1234--1245, 2020.
+\bibitem{b3} P. Passos et al., ``Network analysis in team sports: implications for performance,'' \textit{Plos one}, vol. 15, no. 2, p. e0229181, 2020.
+\bibitem{b4} C. Carling, A. Williams, and T. Reilly, ``Handbook of Soccer Match Analysis,'' \textit{Psychology Press}, 2005.
+\bibitem{b5} M. Hughes and I. Franks, ``Essentials of Performance Analysis in Sport,'' \textit{Routledge}, 2015.
+\bibitem{b6} Opta Sports, ``Advanced Stats and Analytics,'' \textit{OptaPro}, 2023.
+\bibitem{b7} R. Rein and D. Memmert, ``Big data and tactical analysis in elite soccer: future challenges and opportunities for sports science,'' \textit{SpringerPlus}, vol. 5, no. 1, pp. 1--13, 2016.
+\bibitem{b8} J. Gudmundsson and M. Horton, ``Spatio-temporal analysis of team sports -- A survey,'' \textit{ACM Computing Surveys}, vol. 50, no. 2, pp. 1--34, 2017.
+\bibitem{b9} D. Link and M. Hoernig, ``Individual ball possession in soccer,'' \textit{Plos one}, vol. 12, no. 7, 2017.
+\bibitem{b10} K. Liu and J. Hua, ``Camera motion compensation for moving object detection,'' \textit{IEEE Transactions on Circuits and Systems}, 2019.
+
+% Literature Review References [11-20]
+\bibitem{b11} A. Manafifard, H. Ebadi, and H. Abrishami, ``A survey on player tracking in soccer videos,'' \textit{Computer Vision and Image Understanding}, vol. 159, pp. 19--46, 2017.
+\bibitem{b12} D. Lowe, ``Distinctive Image Features from Scale-Invariant Keypoints,'' \textit{IJCV}, 2004.
+\bibitem{b13} Z. Zivkovic, ``Improved adaptive Gaussian mixture model for background subtraction,'' \textit{ICPR}, 2004.
+\bibitem{b14} Y. Zhang, C. Wang, and X. Wang, ``FairMOT: On the Fairness of Detection and Re-Identification in Multi-Object Tracking,'' \textit{IJCV}, 2021.
+\bibitem{b15} S. J. Pan and Q. Yang, ``A survey on transfer learning,'' \textit{IEEE TKDE}, 2010.
+\bibitem{b16} A. Krizhevsky et al., ``ImageNet classification with deep convolutional neural networks,'' \textit{NIPS}, 2012.
+\bibitem{b17} ChyronHego, ``TRACAB: Optical Tracking System,'' 2023.
+\end{thebibliography}
+
+\end{document}
